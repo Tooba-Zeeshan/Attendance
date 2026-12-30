@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>OSquare Attendance Verification</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body {
+    background: #f4f6fa;
+    font-family: Arial, sans-serif;
+}
+
+.container-main {
+    max-width: 1250px;
+    margin: 40px auto;
+}
+
+.card {
+    border: none;
+    border-radius: 12px;
+}
+
+.upload-box {
+    border: 2px dashed #df0e62;
+    border-radius: 12px;
+    padding: 30px;
+    background: white;
+    text-align: center;
+    cursor: pointer;
+}
+
+.upload-box h5 {
+    color: #df0e62;
+}
+
+.upload-box:hover {
+    background: #fff5f9;
+}
+
+.btn-pink {
+    background: #df0e62;
+    color: white;
+}
+
+.btn-pink:hover {
+    background: #b80b50;
+    color: white;
+}
+
+.stat-box {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+.table-container {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 600px;
+    position: relative;
+    width: 100%;
+}
+
+table {
+    background: white;
+    white-space: nowrap;
+    min-width: max-content;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin-bottom: 0;
+}
+
+/* Keep the three identity columns fixed while only attendance columns scroll. */
+table th:nth-child(1),
+table td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    min-width: 130px;
+    width: 130px;
+}
+
+table th:nth-child(2),
+table td:nth-child(2) {
+    position: sticky;
+    left: 130px;
+    min-width: 210px;
+    width: 210px;
+}
+
+table th:nth-child(3),
+table td:nth-child(3) {
+    position: sticky;
+    left: 340px;
+    min-width: 130px;
+    width: 130px;
+}
+
+thead th {
+    background: #df0e62 !important;
+    color: white !important;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+/* Sticky identity cells need an opaque background and higher stacking order. */
+tbody td:nth-child(1),
+tbody td:nth-child(2),
+tbody td:nth-child(3) {
+    background: #fff;
+    z-index: 1;
+}
+
+thead th:nth-child(1),
+thead th:nth-child(2),
+thead th:nth-child(3) {
+    z-index: 5;
+}
+
+td {
+    vertical-align: middle;
+}
+
+.match {
+    color: #047857;
+    background: #d1fae5 !important;
+    font-weight: bold;
+    text-align: center;
+}
+
+.mismatch {
+    color: #b91c1c;
+    background: #fee2e2 !important;
+    font-weight: bold;
+    text-align: center;
+}
+
+.notfound {
+    color: #92400e;
+    background: #fef3c7 !important;
+    font-weight: bold;
+    text-align: center;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container container-main">
+
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">OSquare Attendance Verification</h2>
+        <p class="text-muted">
+            Compare OSquare, Google Sheet, and an additional ID/date attendance register.
+        </p>
+    </div>
+
+
+    <!-- FILE UPLOAD -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3 h-100">
+
+                <div class="upload-box"
+                     onclick="document.getElementById('masterFile').click()">
+
+                    <h5>OSquare Excel Files</h5>
+
+                    <p class="text-muted">
+                        Upload multiple OSquare files.
+                    </p>
+
+                    <button class="btn btn-pink">
+                        Choose OSquare Files
+                    </button>
+
+                </div>
+
+                <input type="file"
+                       id="masterFile"
+                       accept=".xlsx,.xls,.csv"
+                       multiple
+                       hidden>
+
+                <div id="masterName" class="small mt-3"></div>
+
+            </div>
+        </div>
+
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3 h-100">
+
+                <div class="upload-box"
+                     onclick="document.getElementById('googleFile').click()">
+
+                    <h5>Google Sheet Attendance</h5>
+
+                    <p class="text-muted">
+                        Upload downloaded Google Sheet.
+                    </p>
+
+                    <button class="btn btn-pink">
+                        Choose Google Sheet
+                    </button>
+
+                </div>
+
+                <input type="file"
+                       id="googleFile"
+                       accept=".xlsx,.xls,.csv"
+                       hidden>
+
+                <div id="googleName" class="small mt-3"></div>
+
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm p-3 h-100">
+
+                <div class="upload-box"
+                     onclick="document.getElementById('registerFile').click()">
+
+                    <h5>Additional Attendance Excel</h5>
+
+                    <p class="text-muted">
+                        Upload Student ID and Attendance Date file.
+                    </p>
+
+                    <button class="btn btn-pink">
+                        Choose Attendance File
+                    </button>
+
+                </div>
+
+                <input type="file"
+                       id="registerFile"
+                       accept=".xlsx,.xls,.csv"
+                       hidden>
+
+                <div id="registerName" class="small mt-3"></div>
+
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- SCHEDULE -->
+
+    <div class="card shadow-sm p-4 mb-4">
+
+        <div class="row g-3 align-items-end">
+
+            <div class="col-md-6">
+
+                <label class="form-label fw-bold">
+                    Select Class Schedule
+                </label>
+
+                <select id="schedule" class="form-select">
+
+                    <option value="TTS">
+                        TTS - Tuesday, Thursday, Saturday
+                    </option>
+
+                    <option value="MWF">
+                        MWF - Monday, Wednesday, Friday
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="col-md-6">
+
+                <label class="form-label fw-bold">
+                    Attendance Year
+                </label>
+
+                <input type="number"
+                       id="attendanceYear"
+                       class="form-control"
+                       min="2000"
+                       max="2100">
+
+            </div>
+
+        </div>
+
+        <small class="text-muted mt-2">
+            Enter the actual year of your attendance dates.
+        </small>
+
+    </div>
+
+
+    <!-- ANALYZE -->
+
+    <div class="text-center mb-4">
+
+        <button class="btn btn-pink btn-lg px-5"
+                onclick="compareAttendance()">
+
+            Analyze Attendance
+
+        </button>
+
+    </div>
+
+
+    <div id="message"></div>
+
+
+    <!-- STATISTICS -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4 col-6">
+            <div class="stat-box shadow-sm">
+                <small>Total Students</small>
+                <h3 id="total">0</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4 col-6">
+            <div class="stat-box shadow-sm">
+                <small>Matched Dates</small>
+                <h3 class="text-success" id="matched">0</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4 col-6">
+            <div class="stat-box shadow-sm">
+                <small>Mismatched Dates</small>
+                <h3 class="text-danger" id="mismatched">0</h3>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- SEARCH AND DOWNLOAD -->
+
+    <div class="card shadow-sm p-3 mb-3">
+
+        <div class="row g-2">
+
+            <div class="col-md-8">
+
+                <input type="text"
+                       id="search"
+                       class="form-control"
+                       placeholder="Search Student ID or Name..."
+                       oninput="filterTable()">
+
+            </div>
+
+            <div class="col-md-4">
+
+                <button class="btn btn-pink w-100"
+                        onclick="downloadReport()">
+
+                    Download Excel Report
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- RESULT TABLE -->
+
+    <div class="card shadow-sm p-3">
+
+        <h5 class="mb-3">
+            Date Wise Attendance Comparison
+        </h5>
+
+        <div id="dateInfo" class="small text-muted mb-3"></div>
+
+        <div class="table-container">
+
+            <table class="table table-bordered table-hover">
+
+                <thead>
+                    <tr id="tableHead">
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Batch Code</th>
+                    </tr>
+                </thead>
+
+                <tbody id="resultTable">
+
+                    <tr>
+                        <td colspan="4" class="text-center">
+                            Upload both files to start.
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+// ======================================
+// GLOBAL VARIABLES
+// ======================================
+
+let masterStudents = [];
+let googleStudents = [];
+let registerAttendance = new Set();
+let commonDates = [];
+let finalResults = [];
+
+document.getElementById("attendanceYear").value =
+    new Date().getFullYear();
+
+
+// ======================================
+// FILE SELECTION
+// ======================================
+
+document.getElementById("masterFile").addEventListener(
+    "change", function() {
+
+        document.getElementById("masterName").innerText =
+            [...this.files].map(file => file.name).join(", ");
+
+    }
+);
+
+document.getElementById("googleFile").addEventListener(
+    "change", function() {
+
+        document.getElementById("googleName").innerText =
+            this.files[0]?.name || "";
+
+    }
+);
+
+document.getElementById("registerFile").addEventListener(
+    "change", function() {
+
+        document.getElementById("registerName").innerText =
+            this.files[0]?.name || "";
+
+    }
+);
+
+
+// ======================================
+// HEADER NORMALIZATION
+// ======================================
+
+function normalizeHeader(value) {
+
+    return String(value ?? "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+
+}
+
+
+// ======================================
+// STUDENT ID NORMALIZATION
+// ======================================
+
+function normalizeID(value) {
+
+    return String(value ?? "")
+        .toUpperCase()
+        .replace(/\D/g, "")
+        .replace(/^0+/, "");
+
+}
+
+
+// Normalize student names and batch codes for reliable matching
+function normalizeStudentText(value) {
+
+    return String(value ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+
+}
+
+
+// Merge repeated Google rows belonging to the same student
+function mergeGoogleRecords(records) {
+
+    let merged = {
+        ...records[0],
+        attendance: {}
+    };
+
+    let allDates = new Set();
+
+    records.forEach(record => {
+        Object.keys(record.attendance).forEach(date => {
+            allDates.add(date);
+        });
+    });
+
+    allDates.forEach(date => {
+
+        let statuses = [
+            ...new Set(
+                records
+                    .map(record => normalizeAttendance(record.attendance[date]))
+                    .filter(status => status !== "")
+            )
+        ];
+
+        // If repeated rows disagree, flag the date as a conflict.
+        merged.attendance[date] = statuses.length > 1
+            ? "CONFLICT"
+            : (statuses[0] || "");
+
+    });
+
+    return merged;
+}
+
+
+// ======================================
+// READ EXCEL
+// ======================================
+
+async function readExcel(file) {
+
+    let buffer = await file.arrayBuffer();
+
+    return XLSX.read(buffer, {
+        type: "array",
+        cellDates: true
+    });
+
+}
+
+
+function getSheetRows(sheet) {
+
+    return XLSX.utils.sheet_to_json(sheet, {
+        header: 1,
+        defval: "",
+        raw: true
+    });
+
+}
+
+
+// ======================================
+// FIND COLUMN
+// ======================================
+
+function findColumn(headers, names) {
+
+    return headers.findIndex(header =>
+        names.includes(normalizeHeader(header))
+    );
+
+}
+
+
+// ======================================
+// DATE PARSER
+// ======================================
+
+function getDateInfo(value) {
+
+    let year = Number(
+        document.getElementById("attendanceYear").value
+    );
+
+    if (!year) return null;
+
+
+    // Excel Date object
+
+    if (value instanceof Date && !isNaN(value)) {
+
+        return {
+            key:
+                String(value.getMonth() + 1).padStart(2, "0") +
+                "-" +
+                String(value.getDate()).padStart(2, "0"),
+
+            weekday: value.getDay()
+        };
+
+    }
+
+
+    // Excel serial date
+
+    if (
+        typeof value === "number" &&
+        value > 20000 &&
+        value < 80000
+    ) {
+
+        let parsed = XLSX.SSF.parse_date_code(value);
+
+        if (!parsed) return null;
+
+        let date = new Date(
+            parsed.y,
+            parsed.m - 1,
+            parsed.d
+        );
+
+        return {
+            key:
+                String(parsed.m).padStart(2, "0") +
+                "-" +
+                String(parsed.d).padStart(2, "0"),
+
+            weekday: date.getDay()
+        };
+
+    }
+
+
+    let text = String(value ?? "").trim();
+
+    if (!text) return null;
+
+
+    // Weekday prefix: Sat, Aug 01
+
+    let weekday = null;
+
+    let weekdayMatch = text.match(
+        /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?\s*,?\s*/i
+    );
+
+    if (weekdayMatch) {
+
+        let days = {
+            mon: 1,
+            tue: 2,
+            wed: 3,
+            thu: 4,
+            fri: 5,
+            sat: 6,
+            sun: 0
+        };
+
+        weekday = days[
+            weekdayMatch[1].substring(0, 3).toLowerCase()
+        ];
+
+        text = text.substring(weekdayMatch[0].length);
+
+    }
+
+
+    let months = {
+        jan: 1, january: 1,
+        feb: 2, february: 2,
+        mar: 3, march: 3,
+        apr: 4, april: 4,
+        may: 5,
+        jun: 6, june: 6,
+        jul: 7, july: 7,
+        aug: 8, august: 8,
+        sep: 9, september: 9,
+        oct: 10, october: 10,
+        nov: 11, november: 11,
+        dec: 12, december: 12
+    };
+
+
+    let match = text.match(
+        /^(\d{1,2})[\s/-]+([A-Za-z]+)(?:[\s/-]+(\d{2,4}))?$|^([A-Za-z]+)[\s/-]+(\d{1,2})(?:[\s/-]+(\d{2,4}))?$/
+    );
+
+    let month;
+    let day;
+
+
+    if (match) {
+
+        if (match[1]) {
+
+            day = Number(match[1]);
+            month = months[match[2].toLowerCase()];
+
+            if (match[3]) year = Number(match[3]);
+
+        } else {
+
+            month = months[match[4].toLowerCase()];
+            day = Number(match[5]);
+
+            if (match[6]) year = Number(match[6]);
+
+        }
+
+    } else {
+
+        let iso = text.match(
+            /^(\d{4})-(\d{1,2})-(\d{1,2})$/
+        );
+
+        if (!iso) return null;
+
+        year = Number(iso[1]);
+        month = Number(iso[2]);
+        day = Number(iso[3]);
+
+    }
+
+
+    if (!month || day < 1 || day > 31) return null;
+
+
+    let date = new Date(year, month - 1, day);
+
+    if (
+        date.getFullYear() !== year ||
+        date.getMonth() !== month - 1 ||
+        date.getDate() !== day
+    ) return null;
+
+
+    return {
+        key:
+            String(month).padStart(2, "0") +
+            "-" +
+            String(day).padStart(2, "0"),
+
+        weekday: weekday !== null
+            ? weekday
+            : date.getDay()
+    };
+
+}
+
+
+// ======================================
+// SCHEDULE DAYS
+// ======================================
+
+function getAllowedDays() {
+
+    let schedule =
+        document.getElementById("schedule").value;
+
+    if (schedule === "TTS") {
+        return [2, 4, 6];
+    }
+
+    return [1, 3, 5];
+
+}
+
+
+function isAllowedDate(info) {
+
+    if (!info) return false;
+
+    return getAllowedDays().includes(info.weekday);
+
+}
+
+
+// ======================================
+// ATTENDANCE STATUS
+// ======================================
+
+function normalizeAttendance(value) {
+
+    // Keep blank cells empty.
+    // P stays P, A stays A, and L stays L for the OSquare/Google comparison.
+
+    return String(value ?? "")
+        .trim()
+        .toUpperCase();
+
+}
+
+// For the additional register, L (Leave/Late marker used in the source sheets)
+// is treated as PRESENT, just like P. The extra file itself is presence-only.
+function normalizePresenceStatus(value) {
+
+    const status = normalizeAttendance(value);
+
+    if (status === "P" || status === "L") return "P";
+    if (status === "A") return "A";
+
+    return status;
+}
+
+
+// ======================================
+// EXTRACT OSQUARE
+// ======================================
+
+async function extractMaster(files) {
+
+    let allStudents = [];
+
+    for (let file of files) {
+
+        let workbook = await readExcel(file);
+
+        for (let sheetName of workbook.SheetNames) {
+
+            let rows = getSheetRows(
+                workbook.Sheets[sheetName]
+            );
+
+            let defaultBatch = "";
+
+
+            // Batch Code
+
+            for (let row of rows) {
+
+                if (
+                    normalizeHeader(row[0]) === "batchcode"
+                ) {
+
+                    defaultBatch =
+                        String(row[1] ?? "").trim();
+
+                    break;
+
+                }
+
+            }
+
+
+            // Find student header row
+
+            let headerIndex = rows.findIndex(row => {
+
+                let id = findColumn(row, [
+                    "studentid",
+                    "enrollment",
+                    "enrollmentnumber",
+                    "enrollmentno"
+                ]);
+
+                let name = findColumn(row, [
+                    "studentname",
+                    "name"
+                ]);
+
+                return id !== -1 && name !== -1;
+
+            });
+
+
+            if (headerIndex === -1) continue;
+
+
+            let headers = rows[headerIndex];
+
+            let idIndex = findColumn(headers, [
+                "studentid",
+                "enrollment",
+                "enrollmentnumber",
+                "enrollmentno"
+            ]);
+
+            let nameIndex = findColumn(headers, [
+                "studentname",
+                "name"
+            ]);
+
+            let batchIndex = findColumn(headers, [
+                "batch",
+                "batchcode"
+            ]);
+
+
+            // Date columns
+
+            let dateColumns = [];
+
+            headers.forEach((value, index) => {
+
+                let info = getDateInfo(value);
+
+                if (info && isAllowedDate(info)) {
+
+                    dateColumns.push({
+                        index: index,
+                        key: info.key
+                    });
+
+                }
+
+            });
+
+
+            // Student records
+
+            for (
+                let i = headerIndex + 1;
+                i < rows.length;
+                i++
+            ) {
+
+                let row = rows[i];
+
+                let id = String(
+                    row[idIndex] ?? ""
+                ).trim();
+
+                let name = String(
+                    row[nameIndex] ?? ""
+                ).trim();
+
+                if (!id || !name) continue;
+
+
+                let attendance = {};
+
+                dateColumns.forEach(column => {
+
+                    attendance[column.key] =
+                        normalizeAttendance(
+                            row[column.index]
+                        );
+
+                });
+
+
+                let batch = batchIndex !== -1
+                    ? String(row[batchIndex] ?? "").trim()
+                    : defaultBatch;
+
+
+                allStudents.push({
+                    id,
+                    name,
+                    batch,
+                    attendance
+                });
+
+            }
+
+        }
+
+    }
+
+    return allStudents;
+
+}
+
+
+// ======================================
+// EXTRACT GOOGLE SHEET
+// ======================================
+
+async function extractGoogle(file) {
+
+    let workbook = await readExcel(file);
+
+    let allStudents = [];
+
+    for (let sheetName of workbook.SheetNames) {
+
+        let rows = getSheetRows(
+            workbook.Sheets[sheetName]
+        );
+
+        let currentBatch = "";
+
+
+        for (let i = 0; i < rows.length; i++) {
+
+            let row = rows[i];
+
+
+            // Batch metadata
+
+            if (
+                normalizeHeader(row[0]) === "batchcode"
+            ) {
+
+                currentBatch =
+                    String(row[1] ?? "").trim();
+
+            }
+
+
+            let idIndex = findColumn(row, [
+                "enrollment",
+                "enrollmentnumber",
+                "enrollmentno",
+                "studentid"
+            ]);
+
+            let nameIndex = findColumn(row, [
+                "studentname",
+                "name"
+            ]);
+
+
+            if (idIndex === -1 || nameIndex === -1) {
+                continue;
+            }
+
+
+            let batchIndex = findColumn(row, [
+                "batch",
+                "batchcode"
+            ]);
+
+
+            // Attendance dates
+
+            let dateColumns = [];
+
+            row.forEach((value, index) => {
+
+                let info = getDateInfo(value);
+
+                if (info && isAllowedDate(info)) {
+
+                    dateColumns.push({
+                        index: index,
+                        key: info.key
+                    });
+
+                }
+
+            });
+
+
+            // Student rows below header
+
+            for (
+                let j = i + 1;
+                j < rows.length;
+                j++
+            ) {
+
+                let data = rows[j];
+
+
+                // Stop at next header
+
+                let nextID = findColumn(data, [
+                    "enrollment",
+                    "enrollmentnumber",
+                    "enrollmentno",
+                    "studentid"
+                ]);
+
+                let nextName = findColumn(data, [
+                    "studentname",
+                    "name"
+                ]);
+
+                if (
+                    nextID !== -1 &&
+                    nextName !== -1
+                ) {
+                    break;
+                }
+
+
+                let id = String(
+                    data[idIndex] ?? ""
+                ).trim();
+
+                let name = String(
+                    data[nameIndex] ?? ""
+                ).trim();
+
+                if (!id || !name) continue;
+
+
+                let attendance = {};
+
+                dateColumns.forEach(column => {
+
+                    attendance[column.key] =
+                        normalizeAttendance(
+                            data[column.index]
+                        );
+
+                });
+
+
+                let batch = batchIndex !== -1
+                    ? String(data[batchIndex] ?? "").trim()
+                    : currentBatch;
+
+
+                allStudents.push({
+                    id,
+                    name,
+                    batch,
+                    attendance
+                });
+
+            }
+
+        }
+
+    }
+
+    return allStudents;
+
+}
+
+
+// ======================================
+// EXTRACT ADDITIONAL ATTENDANCE REGISTER
+// Format: Student Id | Attendance Date
+// Each row means that student has an attendance entry on that date.
+// ======================================
+
+function parseRegisterDate(value) {
+
+    const selectedYear = Number(document.getElementById("attendanceYear").value);
+    let year, month, day;
+
+    if (value instanceof Date && !isNaN(value)) {
+        year = value.getFullYear();
+        month = value.getMonth() + 1;
+        day = value.getDate();
+    } else if (typeof value === "number" && value > 20000 && value < 80000) {
+        const parsed = XLSX.SSF.parse_date_code(value);
+        if (!parsed) return null;
+        year = parsed.y; month = parsed.m; day = parsed.d;
+    } else {
+        const text = String(value ?? "").trim();
+        // This register uses DD/MM/YYYY, e.g. 01/08/2026 = 1 August 2026.
+        const m = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+        if (!m) return null;
+        day = Number(m[1]); month = Number(m[2]); year = Number(m[3]);
+    }
+
+    if (year !== selectedYear || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+
+    const info = {
+        key: String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
+        weekday: date.getDay()
+    };
+
+    return isAllowedDate(info) ? info : null;
+}
+
+async function extractRegister(file) {
+
+    const workbook = await readExcel(file);
+    const attendanceSet = new Set();
+    let foundHeader = false;
+
+    for (const sheetName of workbook.SheetNames) {
+        const rows = getSheetRows(workbook.Sheets[sheetName]);
+
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const idIndex = findColumn(row, ["studentid", "student", "id", "enrollment", "enrollmentnumber", "enrollmentno"]);
+            const dateIndex = findColumn(row, ["attendancedate", "date", "attendance"]);
+
+            if (idIndex === -1 || dateIndex === -1) continue;
+            foundHeader = true;
+
+            for (let j = i + 1; j < rows.length; j++) {
+                const data = rows[j];
+                const rawId = String(data[idIndex] ?? "").trim();
+                const info = parseRegisterDate(data[dateIndex]);
+                const id = normalizeID(rawId);
+
+                if (id && info) attendanceSet.add(id + "|" + info.key);
+            }
+        }
+    }
+
+    if (!foundHeader) {
+        throw new Error("Additional attendance file must contain Student Id and Attendance Date columns.");
+    }
+
+    return attendanceSet;
+}
+
+
+// ======================================
+// COMPARE ATTENDANCE
+// ======================================
+
+async function compareAttendance() {
+
+    let masterFiles =
+        document.getElementById("masterFile").files;
+
+    let googleFile =
+        document.getElementById("googleFile").files[0];
+
+    let registerFile =
+        document.getElementById("registerFile").files[0];
+
+
+    if (!masterFiles.length || !googleFile || !registerFile) {
+
+        alert("Please upload OSquare, Google Sheet, and Additional Attendance files!");
+
+        return;
+
+    }
+
+
+    let year = Number(
+        document.getElementById("attendanceYear").value
+    );
+
+    if (year < 2000 || year > 2100) {
+
+        alert("Please enter a valid attendance year.");
+
+        return;
+
+    }
+
+
+    document.getElementById("message").innerHTML =
+        '<div class="alert alert-info">Analyzing attendance...</div>';
+
+
+    try {
+
+        masterStudents =
+            await extractMaster(masterFiles);
+
+        googleStudents =
+            await extractGoogle(googleFile);
+
+        registerAttendance =
+            await extractRegister(registerFile);
+
+
+        if (!masterStudents.length) {
+            throw new Error("No student records found in OSquare files.");
+        }
+
+        if (!googleStudents.length) {
+            throw new Error("No student records found in Google Sheet.");
+        }
+
+
+        // Collect dates
+
+        let masterDates = new Set();
+
+        let googleDates = new Set();
+
+
+        masterStudents.forEach(student => {
+
+            Object.keys(student.attendance).forEach(date => {
+                masterDates.add(date);
+            });
+
+        });
+
+
+        googleStudents.forEach(student => {
+
+            Object.keys(student.attendance).forEach(date => {
+                googleDates.add(date);
+            });
+
+        });
+
+
+        // Common dates
+
+        commonDates = [...masterDates]
+            .filter(date => googleDates.has(date))
+            .sort();
+
+
+        if (!commonDates.length) {
+
+            throw new Error(
+                "No common dates found. Check schedule and date headings."
+            );
+
+        }
+
+
+        // Google ID map: keep all rows for an ID so duplicate rows
+        // can be checked by student name and batch instead of rejected.
+
+        let googleMap = new Map();
+
+        googleStudents.forEach(student => {
+
+            let id = normalizeID(student.id);
+
+            if (!id) return;
+
+            if (!googleMap.has(id)) {
+                googleMap.set(id, []);
+            }
+
+            googleMap.get(id).push(student);
+
+        });
+
+
+        // Student comparison
+
+        finalResults = masterStudents.map(master => {
+
+            let id = normalizeID(master.id);
+
+            let matches = googleMap.get(id) || [];
+
+            // First verify the name. A repeated ID alone is not enough
+            // to call the Google records duplicates of the same student.
+            let nameMatches = matches.filter(student =>
+                normalizeStudentText(student.name) ===
+                normalizeStudentText(master.name)
+            );
+
+            // If both sides have batch codes, prefer exact batch matches.
+            // Google rows with an empty batch remain eligible.
+            let batchMatches = nameMatches;
+
+            if (master.batch) {
+                let exactBatchMatches = nameMatches.filter(student =>
+                    student.batch &&
+                    normalizeStudentText(student.batch) ===
+                    normalizeStudentText(master.batch)
+                );
+
+                let blankBatchMatches = nameMatches.filter(student =>
+                    !student.batch
+                );
+
+                if (exactBatchMatches.length) {
+                    batchMatches = exactBatchMatches;
+                } else if (blankBatchMatches.length) {
+                    batchMatches = blankBatchMatches;
+                } else {
+                    batchMatches = [];
+                }
+            }
+
+            // Multiple matching rows for the same student are merged.
+            let google = batchMatches.length
+                ? mergeGoogleRecords(batchMatches)
+                : null;
+
+            let googleIssue = "Blank";
+
+            if (!matches.length) {
+                googleIssue = "ID Not Found";
+            } else if (!nameMatches.length) {
+                googleIssue = "Student Name Mismatch";
+            } else if (!batchMatches.length) {
+                googleIssue = "Batch Mismatch";
+            } else if (batchMatches.length > 1) {
+                googleIssue = "Repeated Rows Merged";
+            }
+
+            let dateResults = {};
+            let registerResults = {};
+
+
+            commonDates.forEach(date => {
+
+                let osquareStatus =
+                    normalizeAttendance(
+                        master.attendance[date] ?? ""
+                    );
+
+                let googleStatus = google
+                    ? normalizeAttendance(
+                        google.attendance[date] ?? ""
+                    )
+                    : "";
+
+
+                let result;
+
+
+                // Both blank
+
+                if (
+                    osquareStatus === "" &&
+                    googleStatus === ""
+                ) {
+
+                    result = "NOT FOUND";
+
+                }
+
+                // Same attendance status
+
+                else if (
+                    google &&
+                    osquareStatus === googleStatus
+                ) {
+
+                    result = "MATCH";
+
+                }
+
+                // Different status or missing student
+
+                else {
+
+                    result = "MISMATCH";
+
+                }
+
+
+                dateResults[date] = {
+
+                    result: result,
+
+                    osquare: osquareStatus || "Blank",
+
+                    google: googleStatus || googleIssue
+
+                };
+
+                // Additional file is a presence-only register:
+                // ID + date row means P; no row means A.
+                // Compare that inferred status with BOTH OSquare and Google.
+                const registerStatus = registerAttendance.has(id + "|" + date)
+                    ? "P"
+                    : "A";
+
+                const osquarePresence = normalizePresenceStatus(osquareStatus);
+                const googlePresence = normalizePresenceStatus(googleStatus);
+
+                registerResults[date] = (
+                    google &&
+                    osquarePresence !== "" &&
+                    googlePresence !== "" &&
+                    osquarePresence === googlePresence &&
+                    registerStatus === osquarePresence
+                ) ? "MATCH" : "MISMATCH";
+
+            });
+
+
+            return {
+
+                id: master.id,
+
+                name: master.name,
+
+                batch: master.batch,
+
+                dateResults,
+                registerResults
+
+            };
+
+        });
+
+
+        renderTable(finalResults);
+
+
+        document.getElementById("dateInfo").innerText =
+            "Schedule: " +
+            document.getElementById("schedule").value +
+            " | Dates: " +
+            commonDates.map(dateLabel).join(", ");
+
+
+        document.getElementById("message").innerHTML =
+            '<div class="alert alert-success">Comparison completed successfully!</div>';
+
+
+    } catch (error) {
+
+        document.getElementById("message").innerHTML =
+            '<div class="alert alert-danger">' +
+            escapeHTML(error.message) +
+            '</div>';
+
+    }
+
+}
+
+
+// ======================================
+// DATE LABEL
+// ======================================
+
+function dateLabel(key) {
+
+    let [month, day] = key.split("-").map(Number);
+
+    let months = [
+        "Jan", "Feb", "Mar", "Apr",
+        "May", "Jun", "Jul", "Aug",
+        "Sep", "Oct", "Nov", "Dec"
+    ];
+
+    return day + "-" + months[month - 1];
+
+}
+
+
+// ======================================
+// RENDER TABLE
+// ======================================
+
+function renderTable(data) {
+
+    let head = document.getElementById("tableHead");
+
+    let body = document.getElementById("resultTable");
+
+
+    head.innerHTML = "";
+
+
+    ["Student ID", "Student Name", "Batch Code"].forEach(title => {
+
+        let th = document.createElement("th");
+
+        th.textContent = title;
+
+        head.appendChild(th);
+
+    });
+
+
+    commonDates.forEach(date => {
+
+        let th = document.createElement("th");
+
+        th.textContent = dateLabel(date) + " (OSquare / Google)";
+        head.appendChild(th);
+
+        let registerTh = document.createElement("th");
+        registerTh.textContent = dateLabel(date) + " (Extra File)";
+        head.appendChild(registerTh);
+
+    });
+
+
+    body.innerHTML = "";
+
+
+    let matchedCount = 0;
+    let mismatchCount = 0;
+
+
+    data.forEach(student => {
+
+        let row = document.createElement("tr");
+
+
+        [student.id, student.name, student.batch].forEach(value => {
+
+            let cell = document.createElement("td");
+
+            cell.textContent = value;
+
+            row.appendChild(cell);
+
+        });
+
+
+        commonDates.forEach(date => {
+
+            let item = student.dateResults[date];
+
+            let cell = document.createElement("td");
+
+
+            if (item.result === "MATCH") {
+
+                cell.className = "match";
+
+                cell.textContent = "MATCH";
+
+                matchedCount++;
+
+            }
+
+            else if (item.result === "MISMATCH") {
+
+                cell.className = "mismatch";
+
+                cell.textContent = "MISMATCH";
+
+                mismatchCount++;
+
+            }
+
+            else {
+
+                cell.className = "notfound";
+
+                cell.textContent = "NOT FOUND";
+
+            }
+
+
+            cell.title =
+                "OSquare: " + item.osquare +
+                " | Google: " + item.google;
+
+
+            row.appendChild(cell);
+
+            let registerCell = document.createElement("td");
+            let registerResult = student.registerResults[date];
+            registerCell.className = registerResult === "MATCH" ? "match" : "mismatch";
+            registerCell.textContent = registerResult;
+            registerCell.title = registerResult === "MATCH"
+                ? "Inferred attendance status matches OSquare and Google"
+                : "Inferred status from additional file does not match OSquare and Google";
+            row.appendChild(registerCell);
+
+        });
+
+
+        body.appendChild(row);
+
+    });
+
+
+    document.getElementById("total").innerText =
+        data.length;
+
+    document.getElementById("matched").innerText =
+        matchedCount;
+
+    document.getElementById("mismatched").innerText =
+        mismatchCount;
+
+}
+
+
+// ======================================
+// SEARCH
+// ======================================
+
+function filterTable() {
+
+    let search = document
+        .getElementById("search")
+        .value
+        .toLowerCase();
+
+
+    let filtered = finalResults.filter(student => {
+
+        return (
+
+            student.id.toLowerCase().includes(search) ||
+
+            student.name.toLowerCase().includes(search) ||
+
+            student.batch.toLowerCase().includes(search)
+
+        );
+
+    });
+
+
+    renderTable(filtered);
+
+}
+
+
+// ======================================
+// DOWNLOAD EXCEL REPORT
+// ======================================
+
+function downloadReport() {
+
+    if (!finalResults.length) {
+
+        alert("Please analyze attendance first!");
+
+        return;
+
+    }
+
+
+    let exportData = finalResults.map(student => {
+
+        let record = {
+
+            "Student ID": student.id,
+
+            "Student Name": student.name,
+
+            "Batch Code": student.batch
+
+        };
+
+
+        commonDates.forEach(date => {
+
+            let item = student.dateResults[date];
+
+            record[dateLabel(date) + " - OSquare vs Google"] =
+
+                item.result === "NOT FOUND"
+
+                    ? "NOT FOUND"
+
+                    : item.result +
+                      " (OSquare: " + item.osquare +
+                      ", Google: " + item.google + ")";
+
+            record[dateLabel(date) + " - Additional File"] =
+                student.registerResults[date];
+
+        });
+
+
+        return record;
+
+    });
+
+
+    let worksheet = XLSX.utils.json_to_sheet(exportData);
+
+    let workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        "Attendance Comparison"
+    );
+
+    XLSX.writeFile(
+        workbook,
+        "OSquare_Attendance_Report.xlsx"
+    );
+
+}
+
+
+// ======================================
+// HTML ESCAPE
+// ======================================
+
+function escapeHTML(value) {
+
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+
+    })[char]);
+
+}
+
+</script>
+
+</body>
+</html>
